@@ -6618,9 +6618,10 @@ window.TSVC_BASE = {"src":{"pas":"Payment_arrangements.csv","schemes":"Medical_a
         <label class="f"><span>Dependant code <small>(00 = main member, as on the card)</small></span><input name="depCode" value="00" maxlength="2"></label>
         <div class="f" style="grid-column:1/-1"><span>Main member <small>(for dependants — the account goes to them)</small></span><input id="rf-mm-q" type="search" data-input="rf-mm-q" placeholder="Find the main member: name, ID number, file number or membership number" autocomplete="off" data-noclean><div id="rf-mm-res"></div><select name="mainMemberId" data-change="rf-mm"><option value="">The patient is the main member</option>${db().patients.filter((p) => !p.mainMemberId).map((p) => `<option value="${p.id}">${esc(p.firstName + ' ' + p.lastName)}</option>`).join('')}</select></div></div>
       <h2 style="margin-top:10px">Consent</h2>
+      <p class="tiny muted" style="margin:0 0 4px">All are ticked to start with. Untick any the patient does not agree to.</p>
       <label class="check"><input type="checkbox" name="c_popia" checked> Patient received and acknowledged the POPIA processing notice</label>
-      <label class="check"><input type="checkbox" name="c_sms"> Patient agrees to SMS appointment reminders</label><label class="check"><input type="checkbox" name="c_wa"> Patient agrees to WhatsApp messages (appointment reminders, patient-app invite, statements)</label>
-      <label class="check"><input type="checkbox" name="c_ai"> Patient agrees to AI-assisted note drafting (clinician always reviews)</label>
+      <label class="check"><input type="checkbox" name="c_sms" checked> Patient agrees to SMS appointment reminders</label><label class="check"><input type="checkbox" name="c_wa" checked> Patient agrees to WhatsApp messages (appointment reminders, patient-app invite, statements)</label>
+      <label class="check"><input type="checkbox" name="c_ai" checked> Patient agrees to AI-assisted note drafting (clinician always reviews)</label>
       <div class="row" style="margin-top:12px"><button class="btn primary" type="submit">Save patient</button><a class="btn" href="#/patients">Cancel</a><span class="tiny">Duplicate check runs on save (name + date of birth, ID number).</span></div></form>`;
   H['input:rf-id'] = (el) => { const v = el.value.replace(/\s/g, ''); const msg = document.getElementById('rf-id-msg'); if (v.length < 13) { msg.textContent = ''; return; }
     if (E.validSaId(v)) { const yy = +v.slice(0, 2); const cur = +E.today(db()).slice(2, 4); const yr = (yy > cur ? 1900 : 2000) + yy; document.getElementById('rf-dob').value = `${yr}-${v.slice(2, 4)}-${v.slice(4, 6)}`; document.getElementById('rf-sex').value = +v.slice(6, 10) >= 5000 ? 'M' : 'F'; msg.textContent = '✓ Valid SA ID — date of birth and sex filled in.'; msg.style.color = 'var(--good)'; }
@@ -25984,7 +25985,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
     return `<svg viewBox="0 0 ${W + 20} ${Hh}" role="img" aria-label="${lab} for age" style="width:100%;max-width:760px;height:auto">${yt.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line-2)" stroke-width=".5"/><text x="${L - 6}" y="${Y(v) + 3}" font-size="10" text-anchor="end" fill="var(--muted)">${v}</text>`).join('')}${xt.map((m) => `<text x="${X(m)}" y="${Hh - 14}" font-size="10" text-anchor="middle" fill="var(--muted)">${m < 24 ? m + ' m' : Math.round(m / 12) + ' y'}</text>`).join('')}${lines}${path ? `<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` : ''}${pts.filter((x) => x.m >= lo && x.m <= hi).map((x) => `<circle cx="${X(x.m).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="4.5" fill="var(--ink)"><title>${x.v} on ${fd(x.date)}</title></circle>`).join('')}<text x="${L}" y="10" font-size="10" fill="var(--muted)">${lab}</text></svg>`; };
   const read = (p, k) => { const a = meas(p, k); if (!a.length) return null; const l = a[a.length - 1]; const z = zOf(p, k, l.m, l.v); const prev = a.length > 1 ? zOf(p, k, a[a.length - 2].m, a[a.length - 2].v) : null; return { v: l.v, date: l.date, z, p: pct(z), drop: prev != null ? prev - z : 0, n: a.length }; };
   const words = (r, k) => (!r ? '' : r.p < 3 ? `very low for age (below the 3rd percentile)` : r.p < 15 ? 'low for age' : r.p > 97 ? `very high for age (above the 97th percentile)` : r.p > 85 ? 'high for age' : 'in the usual range');
-  A.PTX.growth = (p) => { const k = A.ui.growthK || 'w'; const w = read(p, 'w'), h = read(p, 'h'); const can = A.can('vitals.write'); const flags = [];
+  A.PTX.growth = (p) => { const k = A.ui.growthK || 'w'; const w = read(p, 'w'), h = read(p, 'h'); const can = A.canAny('vitals.write', 'clinical.write'); const flags = [];
     [[w, 'Weight'], [h, 'Height']].forEach(([r, n]) => { if (!r) return; if (r.p < 3 || r.p > 97) flags.push(`${n} is ${words(r)}.`); if (r.drop >= 1) flags.push(`${n} has dropped across percentile lines since the last measurement. Check for slowing growth.`); });
     const lw = w && h ? (() => { const bmi = w.v / Math.pow(h.v / 100, 2); return bmi; })() : null; const stale = [w, h].filter((r) => r && days(r.date, today()) > 120).length;
     return `<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><h2 style="margin:0">Growth chart — ${esc(p.firstName)}</h2><div class="tiny muted">${esc(p.sex === 'F' ? 'Girl' : 'Boy')}, ${ageY(p) < 2 ? Math.round(mAt(p, today())) + ' months' : ageY(p) + ' years'}. Percentile curves are an approximation of the WHO charts: a screening aid, not a diagnosis.</div></div>${can ? `<button class="btn primary" data-act="growth-add" data-pid="${p.id}">+ Add weight and height</button>` : ''}</div>
@@ -25997,7 +25998,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   H['growth-save'] = () => { const f = document.getElementById('gaf'); const v = A.fv('gaf'); const p = E.patient(db(), f.dataset.pid); const w = parseFloat(v.w), h = parseFloat(v.h); if (!v.date || v.date > today()) return A.toast('The date cannot be in the future.', 'error'); if (isNaN(w) && isNaN(h)) return A.toast('Type a weight or a height.', 'error');
     const m = mAt(p, v.date); if (!isNaN(w) && (w < 0.5 || w > 200)) return A.toast('That weight does not look right.', 'error'); if (!isNaN(h) && (h < 20 || h > 230)) return A.toast('That height does not look right.', 'error');
     A.closeModal(); A.act(() => { if (!isNaN(w)) db().vitals.push({ id: E.id('vt'), patientId: p.id, type: 'Weight', value: w, unit: 'kg', date: v.date, by: A.user.id }); if (!isNaN(h)) db().vitals.push({ id: E.id('vt'), patientId: p.id, type: 'Height', value: h, unit: 'cm', date: v.date, by: A.user.id }); E.audit(db(), A.user, 'vitals', 'patient', p.id, p.id, `Growth: ${!isNaN(w) ? w + ' kg ' : ''}${!isNaN(h) ? h + ' cm' : ''}`); }, 'Saved.'); };
-  Object.assign(A.ACT_PERMS, { 'growth-add': 'vitals.write', 'growth-save': 'vitals.write', 'growth-k': 'clinical.read' });
+  Object.assign(A.ACT_PERMS, { 'growth-add': ['vitals.write', 'clinical.write'], 'growth-save': ['vitals.write', 'clinical.write'], 'growth-k': 'clinical.read' });
 
   // ================================================================ 3. antenatal card
   const AN = () => { db().antenatal = db().antenatal || {}; return db().antenatal; };
@@ -26264,6 +26265,42 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   if (A.FUNCTIONS) { const g = A.FUNCTIONS.find((x) => x[0] === 'Getting around'); if (g && !g[1].some((x) => x[1] === 'academysearch')) g[1].push(['Search the Training Academy', 'academysearch']); const m = A.FUNCTIONS.find((x) => x[0] === 'Practice setup'); if (m && !m[1].some((x) => x[1] === 'integhub')) m[1].push(['Several laboratories and partners', 'integhub']); }
 })();
 
+
+/* ===== ui-v099b.js ===== */
+/* Prac360 v0.99.1 — the growth chart says who and until when it is shown, and can be switched off (and on) for one patient. */
+(function () {
+  'use strict';
+  const A = window.APP, H = A.H, E = window.PE, esc = A.esc, fd = A.fd; const db = () => A.db;
+  const KB = A.KB || []; const course = (id) => (A.COURSES || []).find((c) => c.id === id);
+  const today = () => E.today(db());
+  const ageY = (p) => E.ageYears(p.dob, today());
+  const until = (p) => { const [y, m, d] = p.dob.split('-').map(Number); const dt = new Date(Date.UTC(y + 19, m - 1, d)); return dt.toISOString().slice(0, 10); };
+  const off = (p) => p.growthChart === 'off';
+  A.growthShown = (p) => A.docToolOn('growth') && ageY(p) < 19 && !off(p);
+  // tab: shown up to the 19th birthday, also when switched off (so it can be switched back on)
+  const _ext = A.extendPatientTabs; if (_ext) A.extendPatientTabs = function (T, p) { const r = _ext.apply(this, arguments); return r; };
+  const _px = A.PTX.growth; A.PTX.growth = function (p) {
+    const note = `<div class="alert info" style="margin-bottom:10px"><span class="ico">ℹ</span><div class="body"><strong>Who sees this chart:</strong> every child and young person, until their 19th birthday${p.dob ? ` — for ${esc(p.firstName)} that is <strong>${fd(until(p))}</strong>` : ''}. After that the tab goes away by itself, because the reference curves end at 19 years.${off(p) ? '' : ' <button class="btn sm" data-act="growth-off" data-pid="' + p.id + '">Switch off for ' + esc(p.firstName) + '</button>'}</div></div>`;
+    if (off(p)) return `<div class="card"><h2 style="margin-top:0">Growth chart — ${esc(p.firstName)}</h2>${note}<p>The growth chart is <strong>switched off</strong> for ${esc(p.firstName)}${p.growthChartBy ? ` (by ${esc(A.uname(p.growthChartBy))} on ${fd(String(p.growthChartAt || '').slice(0, 10))})` : ''}. No growth warnings are shown. Measurements already recorded are kept.</p>${A.can('clinical.write') ? `<button class="btn primary" data-act="growth-on" data-pid="${p.id}">Switch on again</button>` : ''}</div>`;
+    return note + _px.apply(this, arguments); };
+  H['growth-off'] = (el) => { const p = E.patient(db(), el.dataset.pid); A.confirm('Switch off the growth chart?', `The growth chart and its warnings will be hidden for ${esc(p.firstName)}. Recorded measurements are kept and you can switch it on again.`, () => A.act(() => { p.growthChart = 'off'; p.growthChartBy = A.user.id; p.growthChartAt = E.nowIso(db()); E.audit(db(), A.user, 'growth-chart-off', 'patient', p.id, p.id, 'Growth chart switched off for this patient'); }, 'Growth chart switched off for this patient.'), 'Switch off'); };
+  H['growth-on'] = (el) => { const p = E.patient(db(), el.dataset.pid); A.act(() => { delete p.growthChart; p.growthChartBy = A.user.id; p.growthChartAt = E.nowIso(db()); E.audit(db(), A.user, 'growth-chart-on', 'patient', p.id, p.id, 'Growth chart switched on for this patient'); }, 'Growth chart switched on.'); };
+  Object.assign(A.ACT_PERMS, { 'growth-off': 'clinical.write', 'growth-on': 'clinical.write' });
+  // the doctor tools tile follows the patient's switch
+  if (A.DOCTOOLS) { const t = A.DOCTOOLS.find((x) => x.id === 'growth'); if (t) t.show = (p) => A.growthShown(p); }
+  // release, help, training
+  const I = (type, area, title, text, link, guide) => ({ type, area, title, text, link, guide });
+  if (A.RELEASES && !A.RELEASES.some((r) => r.v === '0.99.1')) A.RELEASES.unshift({ v: '0.99.1', date: '2026-11-29', title: 'Consent ticked to start, growth chart per patient', items: [
+    I('improved', 'patients', 'All consent ticks start on', 'When you register a patient, all four consent boxes (POPIA notice, SMS, WhatsApp, AI-assisted notes) are ticked to start with. Untick any the patient does not agree to.', '#/patients/new', 'register'),
+    I('improved', 'clinical', 'Growth chart: who and until when', 'The Growth tab now says who sees it: every child and young person until their 19th birthday, with the exact date for that patient.', '#/patients', 'growth'),
+    I('fixed', 'clinical', 'Doctors can add growth measurements', 'The "Add weight and height" button on the Growth tab was hidden from doctors. Doctors and nurses can now both add measurements.', '#/patients', 'growth'),
+    I('new', 'clinical', 'Switch the growth chart off for one patient', 'On the Growth tab, press Switch off if a child should not have a growth chart. Nothing is deleted, no growth warnings are shown, and you can switch it on again.', '#/patients', 'growth')] });
+  const kb = (id, fn) => { const k = KB.find((x) => x.id === id); if (k) fn(k); };
+  kb('growth', (k) => { if (k.steps && !k.steps.some((x) => /19th birthday/.test(x))) k.steps.push('The Growth tab is shown for every child and young person until their 19th birthday (the tab says the date). To stop it for one patient, press Switch off on the tab; Switch on again brings it back.'); });
+  kb('register', (k) => { if (k.steps && !k.steps.some((x) => /consent/i.test(x) && /ticked/i.test(x))) k.steps.push('All consent boxes start ticked. Untick any the patient does not agree to.'); });
+  const cl = course('clinical'); if (cl && cl.lessons) { const l = cl.lessons.find((x) => x.t === 'Growth charts'); if (l && !/19th/.test(l.body)) l.body += ' It is shown until the patient\'s 19th birthday, and can be switched off for one patient on the tab.'; }
+  const fr = course('front'); if (fr && fr.lessons) { const l = fr.lessons.find((x) => x.guide === 'register'); if (l && !/consent/i.test(l.body)) l.body += ' All consent boxes start ticked: untick any the patient does not agree to.'; }
+})();
 
 /* ===== req-map.js ===== */
 /* generated by tools/gen-req.js — do not edit */

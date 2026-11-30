@@ -25902,7 +25902,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
 
   // ---- the patient file tab
   const _ext = A.extendPatientTabs; A.extendPatientTabs = function (p, tabs) { const r = _ext ? _ext.apply(this, arguments) : tabs; const T = r || tabs; if (!A.can('clinical.read')) return T; const i = Math.max(T.findIndex((t) => t[0] === 'labs'), T.findIndex((t) => t[0] === 'documents'));
-    const add = (t) => { if (!T.some((x) => x[0] === t[0])) T.splice(i < 0 ? T.length : i + 1, 0, t); }; if (A.docToolOn('antenatal') && (hasAnte(p) || (p.sex === 'F' && ageY(p) >= 14 && ageY(p) <= 55))) add(['antenatal', '🤰 Antenatal', true]); if (A.docToolOn('growth') && ageY(p) < 19) add(['growth', '📈 Growth', true]); add(['vaccines', '💉 Vaccinations', true]); return T; };
+    const add = (t) => { if (!T.some((x) => x[0] === t[0])) T.splice(i < 0 ? T.length : i + 1, 0, t); }; if (A.docToolOn('antenatal') && (hasAnte(p) || p.sex === 'F')) add(['antenatal', '🤰 Antenatal', true]); if (A.docToolOn('growth') && ageY(p) < 19) add(['growth', '📈 Growth', true]); add(['vaccines', '💉 Vaccinations', true]); return T; };
   A.PTX = A.PTX || {};
   const rowHtml = (r, p, can) => { const lab = A.vaxStatusLabel(r); const rec = r.rec; const name = vname(r.code, rec) + (r.of > 1 ? ` — dose ${r.dose} of ${r.of}` : '');
     return `<div class="list-item" style="align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div><strong>${esc(name)}</strong> <span class="badge ${lab[0]}">${lab[1]}</span>${r.extra ? ' <span class="tiny muted">(private practice)</span>' : ''}</div>
@@ -25932,7 +25932,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   Object.assign(A.ACT_PERMS, { 'vax-new': 'vaccines.write', 'vax-edit': 'vaccines.write', 'vax-save': 'vaccines.write', 'vax-confirm': 'vaccines.write', 'vax-remove': 'vaccines.write', 'vax-go': 'clinical.read', 'growth-go': 'clinical.read', 'ante-go': 'clinical.read' });
   A.addDoctorTool({ id: 'vax', icon: '💉', label: 'Vaccinations', desc: 'Live status, record a vaccine, what is due', act: 'vax-go', perm: 'clinical.read' });
   A.addDoctorTool({ id: 'growth', icon: '📈', label: 'Growth chart', desc: 'Weight and height against percentile curves', act: 'growth-go', perm: 'clinical.read', show: (p) => A.docToolOn('growth') && ageY(p) < 19 });
-  A.addDoctorTool({ id: 'ante', icon: '🤰', label: 'Antenatal card', desc: 'Pregnancy card, visits and tests due', act: 'ante-go', perm: 'clinical.read', show: (p) => A.docToolOn('antenatal') && (hasAnte(p) || (p.sex === 'F' && ageY(p) >= 14 && ageY(p) <= 55)) });
+  A.addDoctorTool({ id: 'ante', icon: '🤰', label: 'Antenatal card', desc: 'Pregnancy card, visits and tests due', act: 'ante-go', perm: 'clinical.read', show: (p) => A.docToolOn('antenatal') && (hasAnte(p) || p.sex === 'F') });
 
   // ---- automatic reminders (patient app + WhatsApp), and a task when nobody can be reached
   if (A.WA_KINDS) { A.WA_KINDS['vax-due'] = 'Vaccination reminder'; A.WA_KINDS['ante-visit'] = 'Antenatal visit reminder'; }
@@ -26300,6 +26300,16 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   kb('register', (k) => { if (k.steps && !k.steps.some((x) => /consent/i.test(x) && /ticked/i.test(x))) k.steps.push('All consent boxes start ticked. Untick any the patient does not agree to.'); });
   const cl = course('clinical'); if (cl && cl.lessons) { const l = cl.lessons.find((x) => x.t === 'Growth charts'); if (l && !/19th/.test(l.body)) l.body += ' It is shown until the patient\'s 19th birthday, and can be switched off for one patient on the tab.'; }
   const fr = course('front'); if (fr && fr.lessons) { const l = fr.lessons.find((x) => x.guide === 'register'); if (l && !/consent/i.test(l.body)) l.body += ' All consent boxes start ticked: untick any the patient does not agree to.'; }
+})();
+
+/* ===== ui-v099c.js ===== */
+/* Prac360 v0.99.2 — the Antenatal tab is on every female patient's file. */
+(function () {
+  'use strict';
+  const A = window.APP; const KB = A.KB || [];
+  if (A.RELEASES && !A.RELEASES.some((r) => r.v === '0.99.2')) A.RELEASES.unshift({ v: '0.99.2', date: '2026-11-30', title: 'Antenatal card on every female patient', items: [
+    { type: 'improved', area: 'clinical', title: 'Antenatal tab for all female patients', text: 'The Antenatal tab is now on the file of every female patient, whatever her age, so a card can be started at any time.', link: '#/patients', guide: 'antenatal' }] });
+  const k = KB.find((x) => x.id === 'antenatal'); if (k && k.steps && !k.steps.some((x) => /every female/i.test(x))) k.steps.unshift('The Antenatal tab is on every female patient\'s file.');
 })();
 
 /* ===== req-map.js ===== */

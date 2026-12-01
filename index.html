@@ -13131,18 +13131,19 @@ ${run.original}`;
   const DEFAULT_RATES = {
     licence: { PPN: 1250, Corporate: 2450, Vendor: 950, bureau: 1850, '': 1250 },
     user: 145, claim: 4.2, era: 3.5, elig: 1.2, smsBundle: 320,
-    addons: { assist: 395, dental: 450, hospital: 850, oncology: 1450, stock: 295, reports: 195, archive: 120, priority: 290, coach: 345, labs: 495 },
+    addons: { assist: 395, dental: 450, hospital: 850, oncology: 1450, stock: 295, reports: 195, archive: 120, priority: 290, coach: 345, labs: 495, theatre: 650 },
     once: { training: 950, import: 2500 } };
   const ADDONS = [
     ['assist', 'Prac360 Assist (AI functions)', 'AI that does the work: typed and spoken commands, live voice mode, consult listening with patient consent, AI ICD-10 suggestions. Without it, Assist still answers help questions.'],
     ['stock', 'Stock and dispensing', 'Stock items with batch and expiry, orders and receipts, dispensing and billing from stock (NAPPI), stock alerts and stock reports.'],
     ['oncology', 'Oncology module', 'Cancer care from referral to follow-up: staging, MDT, treatment plans and cycles, nursing and pharmacy checks, radiotherapy schedules, oncology authorisations and draft billing.'],
     ['dental', 'Dental module', 'Odontogram, treatment plans and quotes, perio chart, X-rays, sterilisation log.'],
-    ['hospital', 'Hospital and wards module', 'Ward board, admissions, authorisations, ward stock, theatre and TTO.'],
+    ['hospital', 'Hospital and wards module', 'Ward board, admissions, authorisations, ward stock, theatre times and TTO.'],
     ['reports', 'Advanced reports pack', 'Scheduled reports: any report emailed automatically every day, week or month — to you, your partners or your accountant.'],
     ['archive', 'Extended archive', 'Keep closed records and documents online for 10 years.'],
     ['priority', 'Priority support', 'Phone support with a 1-hour response time on working days.'],
     ['coach', 'SAMA Billing Coach', 'Checks every transaction against the SAMA coding rules for your discipline while you bill, explains what is wrong and fixes it in one click.'],
+    ['theatre', 'Theatre and Hospital Billing', 'Theatre lists with the team, billing codes captured for each case, one-click billing for the surgeon, anaesthetist and assistant, and hospital visits billed every day by themselves with the claim sent at discharge. Works with or without the Hospital and wards module.'],
     ['labs', 'Prac360 Labs and Radiology', 'Order blood tests and imaging from the consultation with ICD-10 and your signature, send them to the lab or radiology practice, get results back into the patient file, and have late results chased automatically.']];
   const ONCE = [['training', 'Training session (1 hour, online)', 'A trainer takes your team through any part of Prac360.'], ['import', 'Data migration from your old system', 'We move your patients, accounts and history into Prac360.']];
   const USAGE = { claim: 'SwitchOn claim transmissions', era: 'ERAs (electronic remittances) received', elig: 'Medical aid membership checks' };
@@ -16545,7 +16546,7 @@ Answer with JSON only: {"codes":[{"code":"from the list","why":"max 10 words"}],
     return h + `<div class="card" style="max-width:980px;margin-top:14px"><h2>What your services include</h2><p class="small muted">Basic Prac360 — patients, diary, consultations and notes, billing, claims, payments, statements, standard reports, medical aids, practice setup and help — is always included. Add-ons:</p><table class="t small"><thead><tr><th>Service</th><th>Status</th><th class="num">Per month excl. VAT</th></tr></thead><tbody>${rows}</tbody></table></div>`; };
 
   // ===================================================================== registration: choose services
-  A.REG_SERVICES = ['assist', 'stock', 'coach', 'reports', 'hospital', 'oncology', 'dental', 'labs'];
+  A.REG_SERVICES = ['assist', 'stock', 'coach', 'reports', 'hospital', 'oncology', 'dental', 'labs', 'theatre'];
   const _cr = A.createRegistration; if (_cr) A.createRegistration = async function (st) { const svcs = (st.svcs || []).slice(); const before = new Set(((window.PL && PL.s && PL.s.orgs) || []).map((o) => o.id)); const r = await _cr.apply(this, arguments);
     try { const o = PL.s.orgs.find((x) => !before.has(x.id)); if (o && A.billSubAdd) svcs.forEach((k) => A.billSubAdd(o.id, k, 'Chosen at registration')); } catch (e) { console.warn('reg services', e); } return r; };
 
@@ -16705,6 +16706,7 @@ Answer with JSON only: {"codes":[{"code":"from the list","why":"max 10 words"}],
   // ---------- which service a help article / lesson / course belongs to ----------
   const ID = { assist: ['assist', 'voicemode', 'assistexpert', 'screenaware', 'scribe', 'listen', 'assistlearn'], stock: ['receive', 'writeoff', 'reorder', 'medprax', 'stockuse', 'stocktake', 'stock'], reports: ['schedrep', 'scheduled'], coach: ['coach', 'samacoach'], labs: ['labs', 'labsorder', 'labsresult'] };
   const featureOf = (id, title, extra) => { const t = `${title || ''} ${extra || ''}`; id = String(id || '');
+    if (/^theatre-|^stay-bill$/.test(id) || /theatre (list|billing)|theatre and hospital billing|hospital stay|hospital visits|hospital patients/i.test(title || '')) return 'theatre';
     if (/^h-|hospital/i.test(id) || /hospital|ward|admission|theatre|\bTTO\b/i.test(title || '')) return 'hospital';
     if (/^onc-/.test(id) || /oncology|chemo|radiotherapy|\bMDT\b/i.test(title || '')) return 'oncology';
     if (/^d[a-z]*-|dental/.test(id) || /dental|odontogram|perio|sterilis|tooth|teeth|dentist|x-ray/i.test(title || '')) return 'dental';
@@ -26545,7 +26547,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
     ICDX.forEach(([code, desc, pmb]) => { if (!d.icd10.some((c) => c.code === code)) d.icd10.push({ code, desc, source: 'WHO ICD-10 (sample of SA MIT) — verify current MIT version', pmb: !!pmb }); });
     if (!d.modifiers.some((m) => m.code === '0043')) d.modifiers.push({ code: '0043', desc: 'Anaesthetic: patient under 1 or over 70 (demo modifier, +25%)', pct: 0.25, appliesTo: ['theatre-anaes'] }); };
   const T = () => { const d = db(); ensureRef(); d.theatre = d.theatre || { on: true, lists: [], stays: [], seq: 1000, seeded: false, hospitals: [] }; const t = d.theatre; t.cfg = Object.assign({ first: 'HV01', daily: 'HV02', auto: true, weekends: true, claimAtDischarge: true }, t.cfg || {}); return t; };
-  A.theatreOn = () => { try { return !!db() && T().on !== false; } catch (e) { return false; } };
+  A.theatreOn = () => { try { return !!db() && (!A.featureOn || A.featureOn('theatre')) && T().on !== false; } catch (e) { return false; } };
   const CFG = () => T().cfg;
   const tar = (code) => db().tariffs.find((x) => x.code === code);
   const short = (t) => String(t || '').replace(/ \(demo\)$/, '');
@@ -26620,7 +26622,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   const stayEdit = (fn) => { fn(); const st = A.ui.sty && sFind(A.ui.sty); if (st && st.status === 'discharged') syncInv(st); A.save(); A.render(); refreshStay(); };
   const delLine = (st, id) => { const l = st.lines.find((x) => x.id === id); if (!l) return; st.lines = st.lines.filter((x) => x.id !== id); if (!st.lines.some((x) => x.date === l.date)) st.skip[l.date] = true; };
 
-  AUTO.reg({ id: 'stay-daily-bill', name: 'Bill hospital visits every day', area: 'Theatre and hospital billing', desc: 'Every day, each patient on your hospital list gets that day\'s hospital visit added to their running account (the first-day code on the day of admission, the daily code after that). You can change, remove or add to any day. The claim is only sent to the medical aid when the patient goes home — or when you send it yourself.',
+  AUTO.reg({ id: 'stay-daily-bill', feature: 'theatre', name: 'Bill hospital visits every day', area: 'Theatre and hospital billing', desc: 'Every day, each patient on your hospital list gets that day\'s hospital visit added to their running account (the first-day code on the day of admission, the daily code after that). You can change, remove or add to any day. The claim is only sent to the medical aid when the patient goes home — or when you send it yourself.',
     run: (x) => { if (!A.theatreOn() || !CFG().auto) return 0; let n = 0; ST().filter((s) => s.status === 'active').forEach((st) => { const k = fill(st); if (k > 0) { n += k; E.audit(db(), null, 'stay-auto-bill', 'stay', st.id, st.patientId, `${k} day(s) billed automatically`); x.did({ patientId: st.patientId, text: `Hospital visit billed for ${k} day(s) for ${A.pname(st.patientId)} (${st.no}).` }); } }); return n; } });
   A.FU_SOURCES.push(() => { if (!A.theatreOn()) return []; const out = []; const t0 = today();
     ST().filter((s) => s.status === 'discharged' && E.daysBetween(s.dischargeDate, t0) >= 2).forEach((s) => out.push({ key: `stay-claim:${s.id}`, cat: 'billing', title: 'Hospital stay not claimed yet', detail: `${A.pname(s.patientId)} · home on ${fd(s.dischargeDate)} · ${M(stTotal(s))}`, patientId: s.patientId, due: t0, link: '#/theatre/claim', action: 'Open', perm: 'theatre.bill' }));
@@ -26647,7 +26649,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   const TABS = [['lists', 'Theatre lists'], ['stays', 'Hospital patients'], ['claim', 'To bill and claim']];
   const tabBar = (cur) => { const n = { claim: A.theatreAlerts(), stays: ST().filter((s) => s.status === 'active').length }; return `<nav class="tabs" aria-label="Theatre and hospital billing">${TABS.map(([k, n0]) => `<a class="${cur === k ? 'on' : ''}" href="#/theatre/${k}" ${cur === k ? 'aria-current="page"' : ''}>${n0}${n[k] ? ` <span class="count info">${n[k]}</span>` : ''}</a>`).join('')}</nav>`; };
   const off = () => `<div class="page-head"><div><h1>Theatre and hospital billing</h1></div></div><div class="card"><p>This is switched off.</p>${A.can('setup') ? '<a class="btn primary" href="#/settings/theatre">Switch it on in Practice setup</a>' : '<p class="muted">Ask your practice manager to switch it on in Practice setup.</p>'}</div>`;
-  P.theatre = (params) => { if (!A.theatreOn()) return off(); try { seed(); } catch (e) { console.warn(e); }
+  P.theatre = (params) => { if (A.featureOn && !A.featureOn('theatre')) return A.lockedPage('theatre'); if (!A.theatreOn()) return off(); try { seed(); } catch (e) { console.warn(e); }
     const tab = params[0] === 'list' ? 'list' : TABS.some((x) => x[0] === params[0]) ? params[0] : 'lists'; if (tab === 'list') return listPage(lFind(params[1]));
     const head = `<div class="page-head"><div><h1>Theatre and hospital billing</h1><p class="muted small" style="margin:2px 0 0">Plan the theatre list, note the codes as you go, and bill everything in one go. Hospital visits are billed every day by themselves.</p></div><div class="row" style="gap:8px"><button class="btn primary" data-act="list-new">+ New theatre list</button><button class="btn" data-act="stay-new">+ Add a hospital patient</button></div></div>`;
     return head + tabBar(tab) + (tab === 'lists' ? listsTab() : tab === 'stays' ? staysTab() : claimTab()); };
@@ -26778,7 +26780,7 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
 
   // ---------- settings
   A.EXTRA_SETTINGS_TABS = (A.EXTRA_SETTINGS_TABS || []).concat([['theatre', 'Theatre and hospital billing', 'collect']]);
-  A.SS.theatre = () => { const t = T(); const c = t.cfg; const vis = db().tariffs.filter((x) => x.kind === 'hospital-visit'); const sel = (n, v) => `<select data-change="th-code" data-k="${n}">${vis.map((x) => `<option value="${x.code}" ${v === x.code ? 'selected' : ''}>${esc(x.code)} — ${esc(short(x.desc))}</option>`).join('')}</select>`;
+  A.SS.theatre = () => { if (A.featureOn && !A.featureOn('theatre')) return A.lockedCard('theatre'); const t = T(); const c = t.cfg; const vis = db().tariffs.filter((x) => x.kind === 'hospital-visit'); const sel = (n, v) => `<select data-change="th-code" data-k="${n}">${vis.map((x) => `<option value="${x.code}" ${v === x.code ? 'selected' : ''}>${esc(x.code)} — ${esc(short(x.desc))}</option>`).join('')}</select>`;
     return `<div class="card" style="max-width:820px"><h2 style="margin-top:0">Theatre and hospital billing</h2><p class="small muted">Theatre lists with the codes captured before billing, and hospital patients billed automatically every day. All codes and fees shown are demo values: replace them with your licensed tariff.</p>
       <div class="f"><span>Switch the whole section on</span>${sw(t.on !== false, 'th-on', 'Theatre and hospital billing')}</div>
       <div class="f"><span>Bill hospital visits every day by itself</span>${sw(c.auto, 'th-auto', 'Bill every day')}<small class="muted">Each patient on your hospital list gets the day's visit added. You can change or remove any day.</small></div>
@@ -26792,7 +26794,6 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
   H['change:th-claim'] = (e) => setCfg((t) => { t.cfg.claimAtDischarge = e.checked; }, e.checked ? 'The discharge screen offers to send the claim straight away.' : 'Claims are sent by hand.');
   H['change:th-code'] = (e) => setCfg((t) => { t.cfg[e.dataset.k] = e.value; }, 'Saved.');
   Object.assign(A.ACT_PERMS, { 'change:th-on': 'setup', 'change:th-auto': 'setup', 'change:th-wk': 'setup', 'change:th-claim': 'setup', 'change:th-code': 'setup' });
-  if (A.FEATURES && A.FEATURES.hospital) A.FEATURES.hospital.basic = 'Without it, use Theatre and hospital billing to bill your hospital visits and theatre cases.';
 
   // ================================================================ release, help, tours, training, functions
   const I = (type, area, title, text, link, guide) => ({ type, area, title, text, link, guide });
@@ -26810,12 +26811,31 @@ GET   ?action=integ_ack&ids=…            →  marks the items as collected</pr
     A.GUIDES['theatre-bill'] = { title: 'Bill a theatre list', steps: [{ sel: '[data-act="case-open"]', text: 'Press Codes next to a patient and fill in the operation, diagnosis and times.', expect: 'next', missing: 'Open a theatre list that has a patient on it.' }, { sel: '[data-act="list-bill"]', text: 'When cases are marked done, press Bill this list.', expect: 'next', missing: 'Open a theatre list first.' }] };
     A.GUIDES['stay-bill'] = { title: 'Bill a hospital stay', steps: [{ sel: '[data-act="stay-new"]', text: 'Press Add a hospital patient. Each day\'s visit is then billed by itself.', expect: 'next', missing: 'Open Theatre and hospital billing first.' }, { sel: '[data-act="stay-discharge"]', text: 'When the patient goes home press Discharge and choose whether to send the claim.', expect: 'next', missing: 'Add a hospital patient first.' }] };
   }
-  const hc = course('hospital');
-  if (hc && hc.lessons) { [['Make a theatre list', 'Theatre and hospital billing → New theatre list. Choose the date, hospital and team (surgeon, anaesthetist, assistant), add the patients and print the list.', 'theatre-list'], ['Capture codes and bill the list', 'Press Codes next to each patient: operation, diagnosis and anaesthetic times. Mark the case done. Bill this list gives each doctor their own account and checks the claims.', 'theatre-bill'], ['Bill a hospital stay automatically', 'Add the patient to Hospital patients. Each day\'s visit is billed by itself. Correct any day, then Discharge and choose to send the claim now or later.', 'stay-bill']].forEach(([t, body, guide]) => { if (!hc.lessons.some((l) => l.t === t)) hc.lessons.push({ t, body, guide }); });
-    if (hc.quiz && !hc.quiz.some((q) => /hospital visits/i.test(q.q))) hc.quiz.push({ q: 'When is the claim for a hospital stay sent to the medical aid?', o: ['Every day, with each visit', 'At the end of the stay, or when you send it yourself', 'Never, it must be typed on the medical aid website'], a: 1 }); }
   const bc = course('billing'); if (bc && bc.lessons && !bc.lessons.some((l) => l.t === 'Theatre and hospital billing')) bc.lessons.push({ t: 'Theatre and hospital billing', body: 'Theatre lists capture the codes for each case before billing; Bill this list creates an account for each doctor. Hospital patients are billed every day by themselves and claimed once, at discharge.', guide: 'theatre-bill' });
   if (A.FUNCTIONS) { const add = (g, items) => { const x = A.FUNCTIONS.find((y) => y[0] === g); if (x) items.forEach((e) => { if (!x[1].some((y) => y[1] === e[1])) x[1].push(e); }); };
-    add('Hospital and wards', [['Theatre lists', 'theatre-list'], ['Capture codes and bill a theatre list', 'theatre-bill'], ['Bill a hospital stay every day', 'stay-bill']]); add('Billing and claims', [['Theatre and hospital billing', 'theatre-bill']]); }
+    add('Billing and claims', [['Theatre and hospital billing', 'theatre-bill']]); }
+})();
+
+/* ===== ui-v102.js ===== */
+/* Prac360 v1.02 — Theatre and Hospital Billing is its own add-on service (not part of the Hospital subscription). */
+(function () {
+  'use strict';
+  const A = window.APP, E = window.PE;
+  A.FEATURES = A.FEATURES || {};
+  A.FEATURES.theatre = { name: 'Theatre and Hospital Billing', route: 'theatre', unlocks: ['Theatre lists with the surgeon, anaesthetist and assistant', 'Billing codes captured for each case before billing, with age and assistant extras added by themselves', 'One-click billing: each doctor gets their own account and claims are checked and sent', 'Hospital patients billed every day by themselves, with the claim sent at discharge or when you choose', 'Works with or without the Hospital and wards module'], basic: 'Without it, bill theatre cases and hospital visits as normal billing entries.' };
+  const grant = () => { try { if (!window.PL || !PL.s || !A.billStore || !A.billSubAdd) return; const b = A.billStore(); if (b.rates && b.rates.addons && b.rates.addons.theatre == null) b.rates.addons.theatre = 650; if (b.theatreV1) return; b.theatreV1 = new Date().toISOString(); (PL.s.orgs || []).filter((o) => /^Jacaranda Family Practice/.test(o.name)).forEach((o) => A.billSubAdd(o.id, 'theatre', 'Prac360 (new service)')); PL.save(); } catch (e) { /* ignore */ } };
+  const _rnd = A.render; A.render = function () { grant(); return _rnd.apply(this, arguments); };
+  grant();
+  const L = (t, body, guide) => ({ t, body, guide });
+  if (A.COURSES && !A.COURSES.some((c) => c.id === 'theatre')) A.COURSES.push({ id: 'theatre', title: 'Theatre and hospital billing', icon: '🔪', who: 'Surgeons, anaesthetists, billing staff and hospital rounds teams', mins: 10, show: () => A.can('theatre.bill'),
+    lessons: [L('Make a theatre list', 'Theatre billing → New theatre list. Choose the date, hospital and team (surgeon, anaesthetist, assistant), add the patients and print the list.', 'theatre-list'), L('Capture codes and bill the list', 'Press Codes next to each patient: operation, diagnosis and anaesthetic times. Mark the case done. Bill this list gives each doctor their own account and checks the claims.', 'theatre-bill'), L('Bill a hospital stay automatically', 'Add the patient to Hospital patients. Each day\'s visit is billed by itself. Correct any day, then Discharge and choose to send the claim now or later.', 'stay-bill')],
+    quiz: [{ q: 'When is the claim for a hospital stay sent to the medical aid?', o: ['Every day, with each visit', 'At the end of the stay, or when you send it yourself', 'Never, it must be typed on the medical aid website'], a: 1 }, { q: 'Who gets an account when you press "Bill this list"?', o: ['Only the surgeon', 'Each doctor from your practice who took part in the case', 'Only the hospital'], a: 1 }] });
+  if (A.FUNCTIONS && !A.FUNCTIONS.some((x) => x[0] === 'Theatre and hospital billing')) A.FUNCTIONS.splice(Math.max(0, A.FUNCTIONS.length - 1), 0, ['Theatre and hospital billing', [['Theatre lists', 'theatre-list'], ['Capture codes and bill a theatre list', 'theatre-bill'], ['Bill a hospital stay every day', 'stay-bill']]]);
+  const oc = (A.COURSES || []).find((c) => c.id === 'onboard'); if (oc) { const l = oc.lessons.find((x) => x.t === 'Choose your services'); if (l && !/Theatre/.test(l.body)) l.body = l.body.replace('Add Assist (AI), Stock, Hospital, Oncology, Dental, Billing Coach or Advanced reports only if you need them.', 'Add Assist (AI), Stock, Hospital, Oncology, Dental, Labs and Radiology, Theatre and Hospital Billing, Billing Coach or Advanced reports only if you need them.'); }
+  const I = (type, area, title, text, link, guide) => ({ type, area, title, text, link, guide });
+  if (A.RELEASES && !A.RELEASES.some((r) => r.v === '1.02')) A.RELEASES.unshift({ v: '1.02', date: '2026-12-01', title: 'Theatre and Hospital Billing is its own service', items: [
+    I('improved', 'setup', 'Theatre and Hospital Billing is a service of its own', 'It is no longer part of the Hospital subscription. Any practice can add it under Practice setup → Prac360 account → "What your services include", or choose it when registering, whether or not it has the Hospital and wards module. Without it, the menu item is hidden and the page shows what it includes and how to add it.', '#/settings/p360account', 'services'),
+    I('improved', 'billing', 'Help and training follow the service', 'The theatre and hospital-stay help articles, tours and the new "Theatre and hospital billing" course in the Training Academy show only for practices that have the service.', '#/learn', 'theatre-list')] });
 })();
 
 /* ===== req-map.js ===== */
